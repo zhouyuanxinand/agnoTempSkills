@@ -1,22 +1,21 @@
-# SkillHub M0 · Agno 工程技能库
+# SkillHub M1 · Agno 工程技能库
 
-这里维护三个可复用的工程技能、[技能索引](catalog.json)和校验工具。M0 用 Git 固定版本，用合成样例验证跨项目复用。**只克隆本仓即可阅读技能、检查包和生成索引。要让开发助手发现技能，或让业务 Agent 调用工具，还需要配套的 M0 宿主项目。**
+这里维护六个工程技能、[技能索引](catalog.json)和校验工具。M1 保留 M0 三包，新增三个开发期验证技能。**本仓可以独立检查包和样例。实际运行需要配套宿主，新增技能还须逐个确认宿主已支持同名自检组。**
 
 | 你的目标 | 从这里开始 | 在哪里操作 |
 | --- | --- | --- |
 | 查看现有技能、验证仓库 | [快速上手](#快速上手) · [目录导航](#目录导航) | 本仓根目录 |
-| 判断什么任务适合用哪个技能 | [三个技能](#三个技能) | 先看说明和正反例 |
+| 判断什么任务适合用哪个技能 | [技能选择](#技能选择) · [验证三组](#验证三组) | 先看说明和正反例 |
 | 让项目使用指定版本 | [接入宿主](#接入宿主) · [升级与回退](#升级与回退) | 配套脚手架根目录 |
 | 新增或维护技能 | [贡献技能](#贡献技能) · [持续集成](#持续集成) | 本仓根目录 |
 | 排查发现、版本或安装问题 | [常见问题](#常见问题) | 按故障所在仓库检查 |
 
 ## 快速上手
 
-准备 Git 和 Python 3.13，确认 `python` 指向该版本。检查器使用与 Agno 2.5.5 宿主一致的 [YAML 和 Markdown 解析依赖](requirements.txt)，无需安装 Agno、配置模型或提供 API 密钥。以下命令从准备存放仓库的父目录开始。请显式选择 `feat/skillhub-m0`，保留完整历史。当前 `main` 是空的评审基线。
+准备 Git 和 Python 3.13，确认 `python` 指向该版本。检查器使用与 Agno 2.5.5 宿主一致的 [YAML 和 Markdown 解析依赖](requirements.txt)，无需安装 Agno、配置模型或提供 API 密钥。在含 M1 候选提交的完整本地副本根目录运行。技能仓 `feat/skillhub-m0` 基线为 `0eecbcb8b0d88c5043be22d85dfca226195930be`，仅取该提交会得到旧三包。
 
 ```sh
-git clone --branch feat/skillhub-m0 https://github.com/zhouyuanxinand/agnoTempSkills.git
-cd agnoTempSkills
+git rev-parse HEAD
 python --version
 python -m venv .venv
 source .venv/bin/activate
@@ -26,7 +25,7 @@ python -m unittest discover -s tests
 python -m json.tool catalog.json
 ```
 
-当前样本应输出 `catalog OK 3`，单元测试显示 `Ran 4 tests` 和 `OK`，最后一条命令展开三个包的元数据。耗时因环境而异。普通检查不会改写索引。需要复现原版本时，请保留完整 Git 仓库，源码 ZIP 缺少历史对象。
+本候选应输出 `catalog OK 6`，单元测试显示 `Ran 7 tests` 和 `OK`，最后一条命令展开六个包的元数据。普通检查不会改写索引。历史比较需要完整 Git 对象，源码 ZIP 或浅克隆不足以复验。
 
 ## 目录导航
 
@@ -38,9 +37,39 @@ python -m json.tool catalog.json
 | [contract.py](contract.py) | 包结构、内容、重名、摘要和版本冲突校验 |
 | [index.py](index.py) | 遍历技能目录，核对历史并检查或更新索引 |
 | [tests/test_packages.py](tests/test_packages.py) | 样例选择和异常输入测试 |
+| [tests/test_quality.py](tests/test_quality.py) | M0 原包对比、M1 契约与样例判定核对 |
 | [.github/workflows/check.yml](.github/workflows/check.yml) | GitHub Actions 的运行环境和命令 |
 
-## 三个技能
+## 技能选择
+
+### 验证三组
+
+三个 `development` 包均为 `1.0.0`，沿用契约 1、`offline-selfcheck`、空工具列表和合成数据。按要验证的事实选择。一般输入或工具绑定改动继续用 `agno-selfcheck`。
+
+| 技能与适用任务 | 核查重点 | 不选用的任务 |
+| --- | --- | --- |
+| [skill-effectiveness](skills/development/skill-effectiveness/SKILL.md) · [清单](skills/development/skill-effectiveness/manifest.yaml) · [样例](skills/development/skill-effectiveness/evals/cases.json) | 从候选追到实际版本、摘要、加载、动作、同次回执和独立结果。证明提升另需同条件对照 | 只列可用候选 |
+| [badcase-replay](skills/development/badcase-replay/SKILL.md) · [清单](skills/development/badcase-replay/manifest.yaml) · [样例](skills/development/badcase-replay/evals/cases.json) | 冻结合成输入和工具响应，先复现原错，再只换策略，找首个差异 | 线上重放或真实写入 |
+| [release-verification](skills/development/release-verification/SKILL.md) · [清单](skills/development/release-verification/manifest.yaml) · [样例](skills/development/release-verification/evals/cases.json) | 事前声明存量会话策略，分别核对基线、A 升级、A 回退时 A/B 新旧会话实际版本、摘要和状态 | 只看配置差异或生产发布 |
+
+**启用前**，逐包核对宿主测试说明和实际注册组。宿主 `agnoTemp` 的 `feat/skillhub-m0` 基线 `945a2e853698eeec0e2540ff2716c431a6598aad` 不能作为新组已支持的依据。M0 清单只能表达通用能力，锁定或同步成功也无法证明有同名组。不支持或无法确认时，先别选入宿主清单，已安装则暂停使用，列明缺项、标未测，待宿主支持后再验。不要用全量或其他组替代。
+
+**宿主运行**时，先在已支持对应组的隔离项目锁定包含新包的完整提交并同步。以下为宿主根目录的计划入口，按需执行。记录宿主与技能提交、实际命令、退出码和证据位置，依宿主实测解释输出。
+
+```sh
+python -m tests selfcheck --group skill-effectiveness
+python -m tests selfcheck --group badcase-replay
+python -m tests selfcheck --group release-verification
+```
+
+**独立验收**时，由复验者从合成样例的 `input` 构造条件，其余前置条件保持完整一致。先记录独立观察，再核对 `expect`。另开会话测试选择与排除。`select` 仅表示是否选用，拒选时不要运行该组。选用样例的 `expect` 采用“样本判定｜步骤｜期望｜实测｜排查或复核建议”，仅为本仓评测约定。先展示首个异常，再列其余证据和未测范围。
+
+| 核对层级 | 判定 |
+| --- | --- |
+| 单个样本 | 完整符合为 PASS，明确违约为 FAIL，缺必需证据且无明确违约为 UNKNOWN。未执行单列未测 |
+| 整组自检 | 仅当正例完整通过且每个反例都得到预定判定，含应报 FAIL 和 UNKNOWN 的样本，才允许 PASS。漏跑、误判或缺少核验记录均不得报通过 |
+
+例如动作 R/X 只有 S/X 的回执，本次完成情况为 UNKNOWN。把 S/X 明确归给 R/X 则为 FAIL。两例都判对且其余预期全部满足时，整组可 PASS，两个样本保留原判。回放时旧策略没有重现原错，标 FAIL（未复现），修复轮未测。升级演练至少核对三阶段 × 两项目 × 两类会话，配置预期与实际观测分列。回退时另查升级期留存会话，按事前策略核验，不能根据结果补写策略。
 
 ### agno-selfcheck · 开发期
 
@@ -221,9 +250,11 @@ git status --short
 | 检查 | 实际覆盖 |
 | --- | --- |
 | `python index.py` | 扫描路径、文件模式、包结构和重名，检查本地可见历史中的同版内容冲突，逐字节比较生成结果与已提交索引 |
-| `python -m unittest discover -s tests` | 通过固定关键词对照样例中的 `select`，核对 YAML 描述值、资料交付范围、非法助手依赖、版本冲突、越界路径、脚本路径和无效链接 |
+| `python -m unittest discover -s tests -v` | 检查跨包关键词选用、YAML 描述、资料范围、助手依赖、版本冲突、非法路径与链接。逐项对比 M0 三包的元数据及重算摘要，检查新组契约、入口和样例 |
 
-`expect` 只做非空检查。绿色 CI 不能证明助手会自动选用技能、工具调用受限或跨项目升级安全。接入时还需在两个隔离项目中分别选用三包和两包，验证重复同步、缺失能力、手写目录冲突、篡改、断网恢复、中断与并发。只升级其中一个项目，再回退并比较两边的锁和文件摘要。
+通用契约只核对 `expect` 非空。M1 新增 33 条样例，9 条拒选，24 条选用。专项测试逐组核对选用样例的完整性、五段说明、判定和步骤，合计预期 4 个 PASS、11 个 FAIL、9 个 UNKNOWN。这些数字是样例设计，宿主运行结果需另取证。新增或调整样例时同步复核测试中的场景表。将来有意升级原包时需一并复核 M0 对比测试。
+
+绿色 CI 不能证明助手会自动选用技能、工具调用受限或跨项目升级安全。接入时还需在两个隔离项目中分别选用三包和两包，验证重复同步、缺失能力、手写目录冲突、篡改、断网恢复、中断与并发。只升级其中一个项目，再回退并比较两边的锁和文件摘要及会话实测。
 
 **公开内容边界。** 仅使用通用指引、团队别名和合成样例。不要提交凭据、个人路径、客户资料、生产日志或内部接口信息。摘要用于核对内容一致性，来源和权限变更仍需独立审核。发布或整理分支历史前，应确保所有项目锁定的提交仍可从完整克隆中取得。
 

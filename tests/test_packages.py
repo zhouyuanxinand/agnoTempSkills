@@ -83,19 +83,27 @@ class Packages(unittest.TestCase):
                 self.assertEqual(index.read_bytes(), original)
 
     def test_examples(self):
+        # Routing smoke test across all packages, not a model selection test.
+        terms = {
+            "development/agno-selfcheck": ("工具绑定",),
+            "development/skill-effectiveness": ("核实技能调用", "验证技能提升"),
+            "development/badcase-replay": ("回放失败样本",),
+            "development/release-verification": ("验收双项目升级回退",),
+            "runtime/task-context": ("分页结果",),
+            "runtime/bounded-investigation": ("共享三次调用",),
+        }
         for row in collect(Path("skills")):
-            folder = Path("skills") / row["skill_id"]
+            sid = row["skill_id"]
+            folder = Path("skills") / sid
             cases = parse((folder / row["evals"]).read_bytes())
             for case in cases:
-                # Deterministic routing smoke test only. Host behavior is tested in the consumer.
-                terms = {
-                    "development/agno-selfcheck": "工具绑定",
-                    "runtime/task-context": "分页结果",
-                    "runtime/bounded-investigation": "共享三次调用",
+                hits = {
+                    key for key, phrases in terms.items()
+                    if any(phrase in case["input"] for phrase in phrases)
                 }
-                self.assertEqual(
-                    terms[row["skill_id"]] in case["input"], case["select"], row["skill_id"]
-                )
+                with self.subTest(sid=sid, prompt=case["input"]):
+                    self.assertEqual(sid in hits, case["select"])
+                    self.assertLessEqual(len(hits), 1)
 
     def test_rejections(self):
         old = collect(Path("skills"))

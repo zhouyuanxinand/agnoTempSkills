@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "skill_id": "development/release-verification",
+  "version": "1.0.0",
+  "kind": "development",
+  "owner": "engineering",
+  "tags": [
+    "release"
+  ],
+  "requires": {
+    "host": "agno-starter",
+    "host_contract": "1",
+    "tool_contract": "1",
+    "capabilities": [
+      "offline-selfcheck"
+    ]
+  },
+  "tools": [],
+  "data_class": "synthetic",
+  "evals": "evals/cases.json"
+}
