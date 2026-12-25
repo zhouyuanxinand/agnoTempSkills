@@ -36,7 +36,7 @@ def digest(data):
 
 def split(sid):
     match = re.fullmatch(ID, sid)
-    require(match and len(sid) <= 76, f"invalid skill id {sid}")
+    require(match and len(match[2]) <= 64, f"invalid skill id {sid}")
     return match.groups()
 
 
@@ -56,17 +56,27 @@ def validate(sid, files):
             "\0" not in content and not content.startswith("#!") and "\r" not in content,
             "require LF text only",
         )
+        if path == "agents/openai.yaml":
+            require(
+                re.fullmatch(
+                    r'interface:\n  display_name: "[^"\n]+"\n  short_description: "[^"\n]+"\n'
+                    r'  default_prompt: "[^"\n]+"\n?',
+                    content,
+                )
+                and f"${name}" in content,
+                "use interface strings only, no assistant dependencies",
+            )
         if path.endswith(".md"):
             for target in re.findall(r"\]\(([^)]*)\)", content):
                 require(target in files and "/" not in path, f"invalid link {target}")
             require(
-                not re.search(r"(?m)^\s*\[[^\]]+\]:|<\s*(?:a|img|script)\b", content),
+                not re.search(r"(?im)^\s*\[[^\]]+\]:|<\s*(?:a|img|script)\b", content),
                 "use relative inline links",
             )
     text = files["SKILL.md"]
     meta = re.fullmatch(r"---\nname: ([\w-]+)\ndescription: ([^\n]+)\n---\n(.+)", text, re.DOTALL)
     require(
-        meta and meta[1] == name and meta[2].strip() and meta[3].strip(),
+        meta and meta[1] == name and 0 < len(meta[2].strip()) <= 1024 and meta[3].strip(),
         "check name/description/body",
     )
     m = parse(files["manifest.yaml"])

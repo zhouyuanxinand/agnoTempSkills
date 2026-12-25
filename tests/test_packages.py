@@ -23,6 +23,8 @@ class Packages(unittest.TestCase):
 
     def test_rejections(self):
         old = collect(Path("skills"))
+        with self.assertRaisesRegex(ValueError, "assistant dependencies"):
+            validate(old[0]["skill_id"], {"agents/openai.yaml": "dependencies: {}"})
         with self.assertRaisesRegex(ValueError, "bump version"):
             immutable(old, [dict(old[0], artifact_sha256="changed")])
         for path in ("../oops", "script.py", "assets/tool.sh", "evals/other.json"):
