@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "skill_id": "runtime/task-context",
+  "version": "1.0.0",
+  "kind": "runtime",
+  "owner": "engineering",
+  "tags": [
+    "context"
+  ],
+  "requires": {
+    "host": "agno-starter",
+    "host_contract": "1",
+    "tool_contract": "1",
+    "capabilities": [
+      "paged-context",
+      "history-recall"
+    ]
+  },
+  "tools": [
+    "read_result_page",
+    "recall_history"
+  ],
+  "data_class": "synthetic",
+  "evals": "evals/cases.json"
+}
