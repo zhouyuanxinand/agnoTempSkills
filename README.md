@@ -12,7 +12,7 @@
 
 ## 快速上手
 
-准备 Git 和 Python 3.13，确认 `python` 指向该版本。检查器使用与 Agno 2.5.5 宿主一致的 [PyYAML 版本](requirements.txt)，无需安装 Agno、配置模型或提供 API 密钥。以下命令从准备存放仓库的父目录开始。请显式选择 `feat/skillhub-m0`，保留完整历史。当前 `main` 是空的评审基线。
+准备 Git 和 Python 3.13，确认 `python` 指向该版本。检查器使用与 Agno 2.5.5 宿主一致的 [YAML 和 Markdown 解析依赖](requirements.txt)，无需安装 Agno、配置模型或提供 API 密钥。以下命令从准备存放仓库的父目录开始。请显式选择 `feat/skillhub-m0`，保留完整历史。当前 `main` 是空的评审基线。
 
 ```sh
 git clone --branch feat/skillhub-m0 https://github.com/zhouyuanxinand/agnoTempSkills.git
@@ -26,7 +26,7 @@ python -m unittest discover -s tests
 python -m json.tool catalog.json
 ```
 
-当前样本应输出 `catalog OK 3`，单元测试显示 `Ran 3 tests` 和 `OK`，最后一条命令展开三个包的元数据。耗时因环境而异。普通检查不会改写索引。需要复现原版本时，请保留完整 Git 仓库，源码 ZIP 缺少历史对象。
+当前样本应输出 `catalog OK 3`，单元测试显示 `Ran 4 tests` 和 `OK`，最后一条命令展开三个包的元数据。耗时因环境而异。普通检查不会改写索引。需要复现原版本时，请保留完整 Git 仓库，源码 ZIP 缺少历史对象。
 
 ## 目录导航
 
@@ -212,9 +212,11 @@ git status --short
 
 开发包只允许从 `SKILL.md` 直接链接已存在的文本资料，例如 `[操作说明](references/guide.md)`。同步保留对应子目录，助手需要时按链接读取，资料内容不自动拼入指令。资料 Markdown 不可继续链接其他文件。清单、助手元数据和评测文件均不可作为链接目标。运行包仅交付 `SKILL.md`，不接受独立资料文件或资料链接，请将必要步骤写入正文。
 
+两类包的 Markdown 都禁止用尖括号生成 URI 自动链接。若要展示语法，请使用行内代码、代码块或转义尖括号。检查器在本地解析文本，不访问链接目标。
+
 ## 持续集成
 
-[工作流](.github/workflows/check.yml)在推送和拉取请求时获取完整 Git 历史，在 Ubuntu 和 Python 3.13 上安装锁定的 PyYAML 后依次执行以下检查。
+[工作流](.github/workflows/check.yml)在推送和拉取请求时获取完整 Git 历史，在 Ubuntu 和 Python 3.13 上安装锁定的解析依赖后依次执行以下检查。
 
 | 检查 | 实际覆盖 |
 | --- | --- |

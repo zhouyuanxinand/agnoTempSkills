@@ -1,7 +1,11 @@
+import shutil
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
-from contract import immutable, parse, validate
+from contract import encode, immutable, parse, validate
 from index import collect
 
 
@@ -25,7 +29,16 @@ class Packages(unittest.TestCase):
                 ):
                     files["SKILL.md"] = f"---\nname: {folder.name}\ndescription: {raw}\n---\n正文"
                     validate(sid, files)
-            doc = (folder / "SKILL.md").read_text()
+            # End any trailing list before adding standalone Markdown blocks.
+            doc = (folder / "SKILL.md").read_text() + "\n\n正文。\n"
+            for line in cases["bad_autolinks"]:
+                with self.subTest(sid=sid, line=line), self.assertRaisesRegex(
+                    ValueError, "URI autolink"
+                ):
+                    validate(sid, {**files, "SKILL.md": doc + "\n" + line + "\n"})
+            for line in cases["literal_text"]:
+                with self.subTest(sid=sid, literal=line):
+                    validate(sid, {**files, "SKILL.md": doc + "\n" + line + "\n"})
             for link in cases["bad_links"]:
                 with self.subTest(sid=sid, link=link), self.assertRaisesRegex(
                     ValueError, "invalid link"
@@ -38,6 +51,36 @@ class Packages(unittest.TestCase):
                         validate(sid, package)
                 else:
                     self.assertEqual(validate(sid, package)["skill_id"], sid)
+                    if path.endswith(".md"):
+                        package[path] = cases["bad_autolinks"][0]
+                        with self.assertRaisesRegex(ValueError, "URI autolink"):
+                            validate(sid, package)
+
+    def test_autolink_blocks_index_write(self):
+        original = Path("catalog.json").read_bytes()
+        for sid in ("development/agno-selfcheck", "runtime/task-context"):
+            with self.subTest(sid=sid), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+                shutil.copytree("skills", root / "skills")
+                index = root / "catalog.json"
+                index.write_bytes(original)
+                doc = root / "skills" / sid / "SKILL.md"
+                doc.write_text(doc.read_text() + "\n<https://example.invalid/>\n")
+                manifest = doc.with_name("manifest.yaml")
+                manifest.write_bytes(encode(dict(parse(manifest.read_bytes()), version="2.0.0")))
+                result = subprocess.run(
+                    [sys.executable, str(Path("index.py").resolve()), "--write"],
+                    cwd=root,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(sid, result.stderr)
+                self.assertIn("URI autolink", result.stderr)
+                self.assertEqual(index.read_bytes(), original)
 
     def test_examples(self):
         for row in collect(Path("skills")):

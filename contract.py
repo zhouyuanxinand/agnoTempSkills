@@ -8,6 +8,7 @@ ID = r"(development|runtime)/([a-z0-9]+(?:-[a-z0-9]+)*)"
 LIMIT = 256 * 1024
 RULE = "sorted-json-utf8-v1"
 RESOURCE = re.compile(r"(references|assets)/(?!(?:credentials|secrets?)\.)[a-z0-9_-]+\.(md|txt)")
+URI_AUTOLINK = re.compile(r"<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\x00-\x20]*>")
 
 
 def require(ok, message):
@@ -73,6 +74,25 @@ def description(text, name):
     return value
 
 
+def reject_uri_autolinks(text, sid, path):
+    """Check CommonMark inline positions only, leaving code and escaped literals alone."""
+    if "<" not in text:
+        return
+    from markdown_it import MarkdownIt
+
+    def guard(state, silent):
+        if URI_AUTOLINK.match(state.src, state.pos, state.posMax):
+            raise ValueError(
+                f"invalid link in {sid}/{path}: URI autolink is not a package resource"
+            )
+        return False
+
+    # Reject before the parser normalizes URLs or suppresses particular schemes.
+    parser = MarkdownIt("commonmark")
+    parser.inline.ruler.before("autolink", "skillhub_uri", guard)
+    parser.parse(text)
+
+
 def validate(sid, files):
     """Archive is the canonical path -> exact UTF-8 text map. All modes fixed 100644."""
     kind, name = split(sid)
@@ -99,6 +119,7 @@ def validate(sid, files):
                 "use interface strings only, no assistant dependencies",
             )
         if path.endswith(".md"):
+            reject_uri_autolinks(content, sid, path)
             for target in re.findall(r"\]\(([^)]*)\)", content):
                 require(
                     kind == "development"

@@ -43,6 +43,23 @@
     "---",
     "仅一行\nextra: yes"
   ],
+  "bad_autolinks": [
+    "<https://example.invalid/>",
+    "正文 <HTTP://example.invalid/?a=1> 结尾",
+    "> <mailto:test@example.invalid>",
+    "<urn:example:item>",
+    "<file:///outside.txt>",
+    "<git+ssh://example.invalid/project>",
+    "**<https://example.invalid/>**"
+  ],
+  "literal_text": [
+    "普通范围 0 < x < 10，参数 <技能名>。",
+    "写法 https://example.invalid/ 和 <https: 示例>。",
+    "`<https://example.invalid/>`",
+    "```text\n<https://example.invalid/>\n```",
+    "\\<https://example.invalid/>",
+    "    <https://example.invalid/>"
+  ],
   "bad_links": [
     "../outside.md",
     "references/../file.md",
