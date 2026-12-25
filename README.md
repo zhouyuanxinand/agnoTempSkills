@@ -25,7 +25,7 @@ python -m unittest discover -s tests
 python -m json.tool catalog.json
 ```
 
-本候选应输出 `catalog OK 6`，单元测试显示 `Ran 7 tests` 和 `OK`，最后一条命令展开六个包的元数据。普通检查不会改写索引。历史比较需要完整 Git 对象，源码 ZIP 或浅克隆不足以复验。
+本候选应输出 `catalog OK 6`，单元测试显示 `Ran 8 tests` 和 `OK`，最后一条命令展开六个包的元数据。普通检查不会改写索引。历史比较需要完整 Git 对象，源码 ZIP 或浅克隆不足以复验。
 
 ## 目录导航
 
@@ -44,7 +44,13 @@ python -m json.tool catalog.json
 
 ### 验证三组
 
-三个 `development` 包均为 `1.0.0`，沿用契约 1、`offline-selfcheck`、空工具列表和合成数据。按要验证的事实选择。一般输入或工具绑定改动继续用 `agno-selfcheck`。
+三个新增的 `development` 包均为 `1.0.1`，沿用契约 1、空工具列表和合成数据。每个包的 `requires.capabilities` 必须同时满足通用能力 `offline-selfcheck` 和下表对应的专属能力。一般输入或工具绑定改动继续用 `agno-selfcheck`。
+
+| 技能 | 另需的专属能力 |
+| --- | --- |
+| `skill-effectiveness` | `selfcheck-skill-effectiveness` |
+| `badcase-replay` | `selfcheck-badcase-replay` |
+| `release-verification` | `selfcheck-release-verification` |
 
 | 技能与适用任务 | 核查重点 | 不选用的任务 |
 | --- | --- | --- |
@@ -52,7 +58,9 @@ python -m json.tool catalog.json
 | [badcase-replay](skills/development/badcase-replay/SKILL.md) · [清单](skills/development/badcase-replay/manifest.yaml) · [样例](skills/development/badcase-replay/evals/cases.json) | 冻结合成输入和工具响应，先复现原错，再只换策略，找首个差异 | 线上重放或真实写入 |
 | [release-verification](skills/development/release-verification/SKILL.md) · [清单](skills/development/release-verification/manifest.yaml) · [样例](skills/development/release-verification/evals/cases.json) | 事前声明存量会话策略，分别核对基线、A 升级、A 回退时 A/B 新旧会话实际版本、摘要和状态 | 只看配置差异或生产发布 |
 
-**启用前**，逐包核对宿主测试说明和实际注册组。宿主 `agnoTemp` 的 `feat/skillhub-m0` 基线 `945a2e853698eeec0e2540ff2716c431a6598aad` 不能作为新组已支持的依据。M0 清单只能表达通用能力，锁定或同步成功也无法证明有同名组。不支持或无法确认时，先别选入宿主清单，已安装则暂停使用，列明缺项、标未测，待宿主支持后再验。不要用全量或其他组替代。
+**启用前**，逐包核对宿主能力和实际注册组。三包旧版 `1.0.0` 只要求通用能力，可能被没有对应组的宿主接受。旧锁不会自动升级。宿主 `agnoTemp` 基线 `945a2e853698eeec0e2540ff2716c431a6598aad` 缺少对应组，不能用于这三项验证。任一能力缺失、组未注册或无法确认时，先别选入宿主清单，已安装则暂停使用，列明缺项、标未测。不要用全量或其他组替代。
+
+技能仓测试对每个包分别比较五种合成能力集合。只有通用能力、通用能力配另两个组中的任一个、只有本组专属能力时均有缺项。通用能力加本组专属能力时满足声明。宿主能否在锁定或同步时拦截不兼容包、能否实际调用对应组，需另行联调。
 
 **宿主运行**时，先在已支持对应组的隔离项目锁定包含新包的完整提交并同步。以下为宿主根目录的计划入口，按需执行。记录宿主与技能提交、实际命令、退出码和证据位置，依宿主实测解释输出。
 

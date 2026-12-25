@@ -5,7 +5,7 @@ description: 验收项目 A 升级再回退、项目 B 保持不变时，核对�
 
 # 验证跨项目升级与回退
 
-先读宿主项目规范和测试说明，确认锁定环境、`offline-selfcheck` 能力及 `release-verification` 组已注册。缺任一项就停止启用，列出缺项并标未测。仅在宿主根目录用合成数据运行 `python -m tests selfcheck --group release-verification`，禁止访问真实服务或付费模型。
+先读宿主项目规范和测试说明，确认环境已锁定，宿主同时提供 `offline-selfcheck` 和 `selfcheck-release-verification`，并已注册 `release-verification` 组。任一项缺失或无法确认就停止启用，列出缺项并标未测。仅在宿主根目录用合成数据运行 `python -m tests selfcheck --group release-verification`，禁止访问真实服务或付费模型。
 
 1. 仅用隔离的合成项目。变更前声明 A、B 各阶段目标版本、摘要和状态，写明升级与回退时存量会话策略（保持创建版本、重新加载或失效等）及对应预期。先保存策略再观察，禁止按实测反推。未找到事前策略时标 UNKNOWN，暂停演练。
 2. 按基线、只升级 A、只回退 A 三阶段记录。每阶段分别核对 A 和 B 的配置、锁、安装快照与内容，再对每个项目分别探测存量及当阶段新建会话。基线也要有存量会话。至少记录 3 × 2 × 2 个格子，保留会话身份与创建阶段，回退时覆盖基线和升级期间创建的全部留存会话。

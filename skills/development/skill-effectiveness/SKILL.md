@@ -5,7 +5,7 @@ description: 核查一次执行中技能是否真正加载、调用并达成目�
 
 # 核实技能的实际作用
 
-先读宿主项目规范和测试说明，确认锁定环境、`offline-selfcheck` 能力及 `skill-effectiveness` 组已注册。缺任一项就停止启用，列出缺项并标未测。仅在宿主根目录用合成数据运行 `python -m tests selfcheck --group skill-effectiveness`，禁止访问真实服务或付费模型。
+先读宿主项目规范和测试说明，确认环境已锁定，宿主同时提供 `offline-selfcheck` 和 `selfcheck-skill-effectiveness`，并已注册 `skill-effectiveness` 组。任一项缺失或无法确认就停止启用，列出缺项并标未测。仅在宿主根目录用合成数据运行 `python -m tests selfcheck --group skill-effectiveness`，禁止访问真实服务或付费模型。
 
 1. 先固定本次执行标识、目标技能、预期版本与包摘要、预定动作和独立可观察的成功条件。按执行划分记录，区分候选清单、选中、实际注入或读取的正文。只见候选就只报候选可见，选中也不能证明加载。
 2. 从实际加载内容及其可追溯的安装记录反查技能 ID、版本和包摘要，分别与预期核对。不要用锁文件代替实际使用证据，也不要将单个正文哈希当作包摘要。版本或摘要明确不符即失败。

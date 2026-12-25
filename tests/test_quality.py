@@ -66,13 +66,34 @@ class QualityPackages(unittest.TestCase):
                     "host": "agno-starter",
                     "host_contract": "1",
                     "tool_contract": "1",
-                    "capabilities": ["offline-selfcheck"],
+                    "capabilities": ["offline-selfcheck", f"selfcheck-{name}"],
                 })
                 self.assertEqual(row["tools"], [])
                 doc = (Path("skills") / sid / "SKILL.md").read_text()
+                for capability in row["requires"]["capabilities"]:
+                    self.assertIn(f"`{capability}`", doc)
                 self.assertIn(f"`python -m tests selfcheck --group {name}`", doc)
                 for term in ("未测", "样本", "整组", "PASS", "FAIL", "UNKNOWN", "实际退出码"):
                     self.assertIn(term, doc)
+
+    def test_required_capabilities(self):
+        # Compare declared requirements to synthetic sets only. Registration
+        # and enforcement by the host need separate integration checks.
+        common = "offline-selfcheck"
+        for name in REVIEW:
+            required = set(self.rows[f"development/{name}"]["requires"]["capabilities"])
+            group = f"selfcheck-{name}"
+            cases = [
+                ({common}, {group}),
+                ({group}, {common}),
+                ({common, group}, set()),
+            ]
+            for other in REVIEW:
+                if other != name:
+                    cases.append(({common, f"selfcheck-{other}"}, {group}))
+            for offered, missing in cases:
+                with self.subTest(skill=name, offered=sorted(offered)):
+                    self.assertEqual(required - offered, missing)
 
     def test_quality_answer_keys(self):
         for name, review in REVIEW.items():

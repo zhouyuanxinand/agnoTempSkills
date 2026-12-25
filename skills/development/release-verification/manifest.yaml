@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "skill_id": "development/release-verification",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "development",
   "owner": "engineering",
   "tags": [
@@ -12,7 +12,8 @@
     "host_contract": "1",
     "tool_contract": "1",
     "capabilities": [
-      "offline-selfcheck"
+      "offline-selfcheck",
+      "selfcheck-release-verification"
     ]
   },
   "tools": [],
