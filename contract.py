@@ -7,6 +7,7 @@ import re
 ID = r"(development|runtime)/([a-z0-9]+(?:-[a-z0-9]+)*)"
 LIMIT = 256 * 1024
 RULE = "sorted-json-utf8-v1"
+RESOURCE = re.compile(r"(references|assets)/(?!(?:credentials|secrets?)\.)[a-z0-9_-]+\.(md|txt)")
 
 
 def require(ok, message):
@@ -40,6 +41,38 @@ def split(sid):
     return match.groups()
 
 
+def description(text, name):
+    """Keep the two-line header, but decode its scalar as Agno 2.5.5 does."""
+    # Image receipt checks use only the stdlib helpers in this module.
+    import yaml
+
+    match = re.fullmatch(r"---\nname: ([\w-]+)\ndescription: ([^\n]+)\n---\n(.+)", text, re.DOTALL)
+    require(match and match[1] == name and match[3].strip(), "check name/description/body")
+    raw = match[2]
+    message = "SKILL.md description: use one YAML string, quote colon-space, # and typed values"
+    # Agno's directory validator splits on the first two '---' delimiters.
+    require("---" not in raw and len(raw.splitlines()) == 1, message)
+    try:
+        tokens = list(yaml.scan(raw))
+        header = yaml.safe_load(text.split("---", 2)[1]) if len(tokens) == 3 else None
+    except (yaml.YAMLError, ValueError, OverflowError) as exc:
+        raise ValueError(message) from exc
+    require(
+        len(tokens) == 3
+        and isinstance(tokens[1], yaml.tokens.ScalarToken)
+        and tokens[1].style in (None, "'", '"')
+        and tokens[1].end_mark.index == len(raw.rstrip()),
+        message,
+    )
+    require(isinstance(header, dict) and header.get("name") == name, "use a YAML string for name")
+    value = header.get("description")
+    require(
+        isinstance(value, str) and value.strip() and value.isprintable() and len(value) <= 1024,
+        message,
+    )
+    return value
+
+
 def validate(sid, files):
     """Archive is the canonical path -> exact UTF-8 text map. All modes fixed 100644."""
     kind, name = split(sid)
@@ -48,10 +81,9 @@ def validate(sid, files):
     if kind == "development":
         permitted.add("agents/openai.yaml")
     for path, content in files.items():
-        require(
-            path in permitted or re.fullmatch(r"(references|assets)/[a-z0-9_-]+\.(md|txt)", path),
-            f"invalid path {path}",
-        )
+        resource = RESOURCE.fullmatch(path)
+        require(path in permitted or resource, f"invalid path {path}")
+        require(not resource or kind == "development", f"runtime cannot deliver {path}")
         require(
             "\0" not in content and not content.startswith("#!") and "\r" not in content,
             "require LF text only",
@@ -68,17 +100,18 @@ def validate(sid, files):
             )
         if path.endswith(".md"):
             for target in re.findall(r"\]\(([^)]*)\)", content):
-                require(target in files and "/" not in path, f"invalid link {target}")
+                require(
+                    kind == "development"
+                    and path == "SKILL.md"
+                    and RESOURCE.fullmatch(target)
+                    and target in files,
+                    f"invalid link {target} in {sid}: only development SKILL.md can link packaged text",
+                )
             require(
                 not re.search(r"(?im)^\s*\[[^\]]+\]:|<\s*(?:a|img|script)\b", content),
                 "use relative inline links",
             )
-    text = files["SKILL.md"]
-    meta = re.fullmatch(r"---\nname: ([\w-]+)\ndescription: ([^\n]+)\n---\n(.+)", text, re.DOTALL)
-    require(
-        meta and meta[1] == name and 0 < len(meta[2].strip()) <= 1024 and meta[3].strip(),
-        "check name/description/body",
-    )
+    summary = description(files["SKILL.md"], name)
     m = parse(files["manifest.yaml"])
     require(
         set(m)
@@ -142,7 +175,7 @@ def validate(sid, files):
     )
     return {
         **m,
-        "description": meta[2],
+        "description": summary,
         "example": next(c["input"] for c in cases if c["select"]),
         "artifact_sha256": digest(encode(files)),
     }

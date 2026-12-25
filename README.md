@@ -12,18 +12,21 @@
 
 ## 快速上手
 
-准备 Git 和 Python 3.13，确认 `python` 指向该版本。仓库检查只用 Python 标准库和 Git，无需安装 Agno、配置模型或提供 API 密钥。以下命令从准备存放仓库的父目录开始。请显式选择 `feat/skillhub-m0`，保留完整历史。当前 `main` 是空的评审基线。
+准备 Git 和 Python 3.13，确认 `python` 指向该版本。检查器使用与 Agno 2.5.5 宿主一致的 [PyYAML 版本](requirements.txt)，无需安装 Agno、配置模型或提供 API 密钥。以下命令从准备存放仓库的父目录开始。请显式选择 `feat/skillhub-m0`，保留完整历史。当前 `main` 是空的评审基线。
 
 ```sh
 git clone --branch feat/skillhub-m0 https://github.com/zhouyuanxinand/agnoTempSkills.git
 cd agnoTempSkills
 python --version
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 python index.py
 python -m unittest discover -s tests
 python -m json.tool catalog.json
 ```
 
-当前样本应输出 `catalog OK 3`，单元测试显示 `Ran 2 tests` 和 `OK`，最后一条命令展开三个包的元数据。耗时因环境而异。普通检查不会改写索引。需要复现原版本时，请保留完整 Git 仓库，源码 ZIP 缺少历史对象。
+当前样本应输出 `catalog OK 3`，单元测试显示 `Ran 3 tests` 和 `OK`，最后一条命令展开三个包的元数据。耗时因环境而异。普通检查不会改写索引。需要复现原版本时，请保留完整 Git 仓库，源码 ZIP 缺少历史对象。
 
 ## 目录导航
 
@@ -100,7 +103,7 @@ python -m skillhub check
 
 ### 让开发助手发现技能
 
-以 Codex 为例，完成同步后从宿主项目根新开会话，核对候选中只有一份 `agno-selfcheck`，路径为 `.agents/skills/agno-selfcheck/SKILL.md`。开发包可同时安装 `agents/openai.yaml`。保留宿主 `AGENTS.md` 中的项目规范、初始化与选用指引。
+以 Codex 为例，完成同步后从宿主项目根新开会话，核对候选中只有一份 `agno-selfcheck`，路径为 `.agents/skills/agno-selfcheck/SKILL.md`。开发包可同时安装 `agents/openai.yaml`。配套宿主需同步升级到支持文本资料的校验器与安装器，才可按正文中的相对链接读取 `references/` 和 `assets/`。保留宿主 `AGENTS.md` 中的项目规范、初始化与选用指引。
 
 1. 一个新会话显式请求“`$agno-selfcheck` 请检查本次工具绑定改动”。
 2. 另一个新会话只描述任务，例如“工具绑定已调整，请跑相关离线自检并报告结果”。再用无关翻译请求检查误触发。
@@ -183,14 +186,14 @@ skills/<阶段>/<名称>/
 ├── manifest.yaml        必需，包身份、版本及宿主要求
 ├── evals/cases.json     必需，合成正反例
 ├── agents/openai.yaml   可选，仅开发包允许
-├── references/          可选，单层 .md 或 .txt
-└── assets/              可选，单层 .md 或 .txt
+├── references/          仅开发包可选，单层 .md 或 .txt
+└── assets/              仅开发包可选，单层 .md 或 .txt
 ```
 
 1. **编写指令。** 名称最多 64 个字符，仅小写字母、数字和分隔用的单连字符。按现有 `SKILL.md` 的头部格式依次写 `name` 和单行 `description`，名称与目录一致，描述最长 1024 个字符，正文不能为空。开发助手元数据按[现有格式](skills/development/agno-selfcheck/agents/openai.yaml)提供三项界面文本及显式技能名，不声明额外依赖。
 2. **声明宿主。** 从[现有清单](skills/runtime/task-context/manifest.yaml)复制字段结构。`manifest.yaml` 用 JSON 语法，禁止重复键。保持 `schema_version` 为 1，`skill_id` 为 `阶段/名称`，`kind` 与阶段一致。填写三段数字版本、团队别名、标签、宿主与工具契约、能力列表、所需工具、`synthetic` 数据等级和评测入口。新增能力需要消费端适配和测试。
 3. **补充正反例。** 每条样例提供非空的 `input`、布尔值 `select` 和可核对的 `expect`，至少各含一个命中和拒绝样例。新增技能还要更新[测试里的选择规则](tests/test_packages.py)，并在宿主验证实际行为。
-4. **遵守包边界。** 只提交普通非可执行文件，UTF-8、LF 换行。每包最多 32 个文件，规范化后不超过 256 KiB。可选资料文件名只用小写字母、数字、下划线和短横线。正文中的 Markdown 链接使用包内已存在文件的相对路径。资料与评测留在技能仓，关键步骤应直接写在正文。禁止软链接、脚本、跨包引用和未声明依赖。
+4. **遵守包边界。** 只提交普通非可执行文件，UTF-8、LF 换行。每包最多 32 个文件，规范化后不超过 256 KiB。资料文件的主名只用小写字母、数字、下划线和短横线，禁用 `credentials`、`secret` 和 `secrets`。禁止软链接、脚本、跨包引用和未声明依赖。
 5. **升级版本并生成索引。** 任一包内文件变化，包括评测和资料变化，都要升级版本。相同技能 ID 和版本不能对应不同内容。不要手改摘要或删除历史来绕过检查。
 
 ```sh
@@ -203,14 +206,20 @@ git status --short
 
 [校验器](contract.py)将包内相对路径与原始文件文本组成映射，按路径排序后编码成紧凑 UTF-8 JSON，再计算 SHA-256。摘要覆盖整个包，不包含时间戳。索引记录清单字段、描述、首个正例输入与包摘要。宿主另行核对实际安装的文件。两端各自维护可信校验器，宿主不会执行来源仓库中的 Python 脚本。
 
+### 描述和资料的写法
+
+`description` 必须是单行、非空、可打印的 YAML 字符串。普通中文可以直接写。遇到冒号后接空格、空格后接井号或 `false` 等会转换类型的值，请给整段加引号。例子为 `description: "查证: 分页结果 #1"`，索引与加载器均得到 `查证: 分页结果 #1`。不支持行尾注释、多行文本、标签、锚点或描述中的 `---`。测试样例见[契约用例](tests/contract_cases.json)。
+
+开发包只允许从 `SKILL.md` 直接链接已存在的文本资料，例如 `[操作说明](references/guide.md)`。同步保留对应子目录，助手需要时按链接读取，资料内容不自动拼入指令。资料 Markdown 不可继续链接其他文件。清单、助手元数据和评测文件均不可作为链接目标。运行包仅交付 `SKILL.md`，不接受独立资料文件或资料链接，请将必要步骤写入正文。
+
 ## 持续集成
 
-[工作流](.github/workflows/check.yml)在推送和拉取请求时获取完整 Git 历史，在 Ubuntu 和 Python 3.13 上依次执行以下检查。
+[工作流](.github/workflows/check.yml)在推送和拉取请求时获取完整 Git 历史，在 Ubuntu 和 Python 3.13 上安装锁定的 PyYAML 后依次执行以下检查。
 
 | 检查 | 实际覆盖 |
 | --- | --- |
 | `python index.py` | 扫描路径、文件模式、包结构和重名，检查本地可见历史中的同版内容冲突，逐字节比较生成结果与已提交索引 |
-| `python -m unittest discover -s tests` | 通过固定关键词对照样例中的 `select`，验证非法助手依赖、版本冲突、越界路径、脚本路径和无效链接会被拒绝 |
+| `python -m unittest discover -s tests` | 通过固定关键词对照样例中的 `select`，核对 YAML 描述值、资料交付范围、非法助手依赖、版本冲突、越界路径、脚本路径和无效链接 |
 
 `expect` 只做非空检查。绿色 CI 不能证明助手会自动选用技能、工具调用受限或跨项目升级安全。接入时还需在两个隔离项目中分别选用三包和两包，验证重复同步、缺失能力、手写目录冲突、篡改、断网恢复、中断与并发。只升级其中一个项目，再回退并比较两边的锁和文件摘要。
 

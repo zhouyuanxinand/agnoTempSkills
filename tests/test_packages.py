@@ -6,6 +6,39 @@ from index import collect
 
 
 class Packages(unittest.TestCase):
+    def test_description_and_references(self):
+        cases = parse(Path("tests/contract_cases.json").read_bytes())
+        for sid in ("development/agno-selfcheck", "runtime/task-context"):
+            folder = Path("skills") / sid
+            files = {
+                p.relative_to(folder).as_posix(): p.read_text()
+                for p in folder.rglob("*")
+                if p.is_file()
+            }
+            for raw, expected in cases["valid"]:
+                with self.subTest(sid=sid, raw=raw):
+                    files["SKILL.md"] = f"---\nname: {folder.name}\ndescription: {raw}\n---\n正文"
+                    self.assertEqual(validate(sid, files)["description"], expected)
+            for raw in cases["invalid"]:
+                with self.subTest(sid=sid, raw=raw), self.assertRaisesRegex(
+                    ValueError, "description"
+                ):
+                    files["SKILL.md"] = f"---\nname: {folder.name}\ndescription: {raw}\n---\n正文"
+                    validate(sid, files)
+            doc = (folder / "SKILL.md").read_text()
+            for link in cases["bad_links"]:
+                with self.subTest(sid=sid, link=link), self.assertRaisesRegex(
+                    ValueError, "invalid link"
+                ):
+                    validate(sid, {**files, "SKILL.md": doc + f"[资料]({link})"})
+            for path in ("references/guide.md", "assets/data.txt"):
+                package = {**files, "SKILL.md": doc + f"[资料]({path})", path: "合成资料"}
+                if sid.startswith("runtime/"):
+                    with self.assertRaisesRegex(ValueError, "runtime"):
+                        validate(sid, package)
+                else:
+                    self.assertEqual(validate(sid, package)["skill_id"], sid)
+
     def test_examples(self):
         for row in collect(Path("skills")):
             folder = Path("skills") / row["skill_id"]
