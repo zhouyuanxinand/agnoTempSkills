@@ -44,19 +44,19 @@ python -m json.tool catalog.json
 
 ### 验证三组
 
-三个新增的 `development` 包均为 `1.0.1`，沿用契约 1、空工具列表和合成数据。每个包的 `requires.capabilities` 必须同时满足通用能力 `offline-selfcheck` 和下表对应的专属能力。一般输入或工具绑定改动继续用 `agno-selfcheck`。
+三个新增的 `development` 包沿用契约 1、空工具列表和合成数据。每个包的 `requires.capabilities` 必须同时满足通用能力 `offline-selfcheck` 和下表对应的专属能力。一般输入或工具绑定改动继续用 `agno-selfcheck`。
 
-| 技能 | 另需的专属能力 |
-| --- | --- |
-| `skill-effectiveness` | `selfcheck-skill-effectiveness` |
-| `badcase-replay` | `selfcheck-badcase-replay` |
-| `release-verification` | `selfcheck-release-verification` |
+| 技能 | 版本 | 另需的专属能力 |
+| --- | --- | --- |
+| `skill-effectiveness` | 1.0.2 | `selfcheck-skill-effectiveness` |
+| `badcase-replay` | 1.0.1 | `selfcheck-badcase-replay` |
+| `release-verification` | 1.0.2 | `selfcheck-release-verification` |
 
 | 技能与适用任务 | 核查重点 | 不选用的任务 |
 | --- | --- | --- |
-| [skill-effectiveness](skills/development/skill-effectiveness/SKILL.md) · [清单](skills/development/skill-effectiveness/manifest.yaml) · [样例](skills/development/skill-effectiveness/evals/cases.json) | 从候选追到实际版本、摘要、加载、动作、同次回执和独立结果。证明提升另需同条件对照 | 只列可用候选 |
+| [skill-effectiveness](skills/development/skill-effectiveness/SKILL.md) · [清单](skills/development/skill-effectiveness/manifest.yaml) · [样例](skills/development/skill-effectiveness/evals/cases.json) | 举证技能是否生效或实际执行，从候选追到实际版本、摘要、加载、动作、同次回执和独立结果。证明提升另需同条件对照 | 只列工具或技能清单 |
 | [badcase-replay](skills/development/badcase-replay/SKILL.md) · [清单](skills/development/badcase-replay/manifest.yaml) · [样例](skills/development/badcase-replay/evals/cases.json) | 冻结合成输入和工具响应，先复现原错，再只换策略，找首个差异 | 线上重放或真实写入 |
-| [release-verification](skills/development/release-verification/SKILL.md) · [清单](skills/development/release-verification/manifest.yaml) · [样例](skills/development/release-verification/evals/cases.json) | 事前声明存量会话策略，分别核对基线、A 升级、A 回退时 A/B 新旧会话实际版本、摘要和状态 | 只看配置差异或生产发布 |
+| [release-verification](skills/development/release-verification/SKILL.md) · [清单](skills/development/release-verification/manifest.yaml) · [样例](skills/development/release-verification/evals/cases.json) | 离线核验版本一致性。事前声明存量会话策略，分别核对基线、A 升级、A 回退时 A/B 新旧会话实际版本、摘要和状态 | 只看配置差异，或直接执行部署、上线、回滚 |
 
 **启用前**，逐包核对宿主能力和实际注册组。三包旧版 `1.0.0` 只要求通用能力，可能被没有对应组的宿主接受。旧锁不会自动升级。宿主 `agnoTemp` 基线 `945a2e853698eeec0e2540ff2716c431a6598aad` 缺少对应组，不能用于这三项验证。任一能力缺失、组未注册或无法确认时，先别选入宿主清单，已安装则暂停使用，列明缺项、标未测。不要用全量或其他组替代。
 

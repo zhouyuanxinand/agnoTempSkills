@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "skill_id": "development/release-verification",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "kind": "development",
   "owner": "engineering",
   "tags": [
