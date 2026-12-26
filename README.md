@@ -48,7 +48,7 @@ python -m json.tool catalog.json
 
 | 技能 | 版本 | 另需的专属能力 |
 | --- | --- | --- |
-| `skill-effectiveness` | 1.0.2 | `selfcheck-skill-effectiveness` |
+| `skill-effectiveness` | 1.0.3 | `selfcheck-skill-effectiveness` |
 | `badcase-replay` | 1.0.1 | `selfcheck-badcase-replay` |
 | `release-verification` | 1.0.2 | `selfcheck-release-verification` |
 

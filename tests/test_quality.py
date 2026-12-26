@@ -1,5 +1,6 @@
 """Review the M1 package contracts and synthetic answer keys, without a host."""
 
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -56,6 +57,16 @@ class QualityPackages(unittest.TestCase):
         for row in baseline:
             # Includes the version and digest recomputed over every file.
             self.assertEqual(self.rows[row["skill_id"]], row)
+
+    def test_documented_versions(self):
+        text = Path("README.md").read_text()
+        versions = re.findall(r"^\| `([a-z-]+)` \| ([^ |]+) \| `selfcheck-", text, re.M)
+        self.assertCountEqual([name for name, _ in versions], REVIEW)
+        catalog = {row["skill_id"]: row for row in parse(Path("catalog.json").read_bytes())}
+        for name, version in versions:
+            sid = f"development/{name}"
+            self.assertEqual(version, self.rows[sid]["version"])
+            self.assertEqual(version, catalog[sid]["version"])
 
     def test_quality_contracts(self):
         for name in REVIEW:
