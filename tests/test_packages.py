@@ -1,4 +1,3 @@
-import re
 import shutil
 import subprocess
 import sys
@@ -6,27 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from intent import AUDIT, BUDGET, CONTEXT, DEV, RELEASE, REPLAY, tags
+
 from contract import encode, immutable, parse, validate
 from index import collect
-
-
-def sample_labels(text):
-    """仅用于合成语料检查。多意图保留歧义，不代替客户端选择。"""
-    if re.search(r"翻译|译成|改写|解释.{0,8}(术语|意思)|(?:别|不要|无需|不用|不必)(?:再|做|执行|运行|进行)?(?:自检|核实|检查|回放|验收)", text):
-        return set()
-    patterns = {
-        "development/agno-selfcheck": r"自检|检查.{0,12}工具(?:绑定|关联)|工具(?:绑定|关联).{0,10}检查",
-        "development/skill-effectiveness": (
-            r"(?:核实|核对|确认|查证|验证).{0,8}(?:技能|工具).{0,8}(?:执行|调用|生效|提升|回执)"
-            r"|(?:真的|实际|到底|确实|是否).{0,4}(?:调用|执行|生效|交付)"
-        ),
-        "development/badcase-replay": r"(?:回放|复现|重放).{0,6}(?:失败|错误|故障)(?:样本|策略|案例|用例)",
-        "development/release-verification": r"(?:验收|核对|验证|核验).{0,8}(?:升级|回退).{0,8}(?:回退|会话|版本)",
-        "runtime/task-context": r"分页(?:结果|数据)",
-        "runtime/bounded-investigation": r"共享.{1,4}次调用",
-    }
-    return {sid for sid, pattern in patterns.items()
-            if re.search(pattern, text) or "$" + sid.split("/")[1] in text}
 
 
 class Packages(unittest.TestCase):
@@ -103,15 +85,60 @@ class Packages(unittest.TestCase):
                 self.assertEqual(index.read_bytes(), original)
 
     def test_examples(self):
+        # DSH 拒选某一包的样例也可能是另一包的正例，按三组各自的拒选顺序独立核对。
+        exclusions = {AUDIT: [None, REPLAY, RELEASE], REPLAY: [None, AUDIT, RELEASE],
+                      RELEASE: [None, REPLAY, None]}
         for row in collect(Path("skills")):
             sid = row["skill_id"]
             folder = Path("skills") / sid
             cases = parse((folder / row["evals"]).read_bytes())
+            others = iter(exclusions.get(sid, [None]))
             for case in cases:
-                hits = sample_labels(case["input"])
+                expected = sid if case["select"] else next(others)
+                hits = tags(case["input"])
                 with self.subTest(sid=sid, prompt=case["input"]):
                     self.assertEqual(sid in hits, case["select"])
                     self.assertLessEqual(len(hits), 1)
+                    self.assertEqual(hits, {expected} if expected else set())
+            self.assertEqual(list(others), [])
+
+    def test_offline_intent_variants(self):
+        for prompt in (
+            "$agno-selfcheck",
+            "自检一下",
+            "请帮忙跑一次离线校验",
+            "刚改了工具关联，请跑检查",
+            "工具映射有改动，麻烦验证一下",
+            "调整了工具注册，帮忙核验",
+            "验证一下新入口的输出",
+            "帮忙测试刚绑定的工具配置",
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertEqual(tags(prompt), {DEV})
+        for prompt in (
+            "翻译“工具绑定”",
+            "请将工具关联检查译成英语",
+            "解释一下离线自检的含义",
+            "先别跑自检",
+            "打印机开机自检一下",
+            "设备自检结果存档",
+            "怎么给页面增加自检按钮",
+            "这次不执行离线自检",
+            "无需验证工具绑定",
+            "翻译一下 $agno-selfcheck",
+            "检查今天的天气",
+            "刚改好工具关联",
+            "为新需求选择架构",
+            "翻译“共享调用预算”",
+            "解释如何读取分页明细",
+            "查询其他用户的历史",
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertEqual(tags(prompt), set())
+        self.assertEqual(tags("请读取末页明细"), {CONTEXT})
+        self.assertEqual(tags("小组共用查询额度"), {BUDGET})
+        self.assertEqual(tags("先做自检，再核实分页明细"), {DEV, CONTEXT})
+        self.assertEqual(tags("两人共享预算并查看最后一页"), {BUDGET, CONTEXT})
 
     def test_quality_label_boundaries(self):
         audit = "development/skill-effectiveness"
@@ -119,6 +146,8 @@ class Packages(unittest.TestCase):
         release = "development/release-verification"
         check = "development/agno-selfcheck"
         cases = [
+            ("$skill-effectiveness", {audit}), ("$badcase-replay", {replay}),
+            ("$release-verification", {release}), ("$badcase-replay-other", set()),
             ("自检一下", {check}), ("请做一次离线自检", {check}),
             ("刚改了工具关联，请跑检查", {check}), ("修改了工具绑定，请再检查", {check}),
             ("翻译“工具绑定”", set()), ("把工具关联翻译成英文", set()),
@@ -132,7 +161,7 @@ class Packages(unittest.TestCase):
         ]
         for text, expected in cases:
             with self.subTest(text=text):
-                self.assertEqual(sample_labels(text), expected)
+                self.assertEqual(tags(text), expected)
 
     def test_rejections(self):
         old = collect(Path("skills"))
